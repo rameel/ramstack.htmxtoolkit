@@ -13,6 +13,6 @@
     "@rollup/plugin-terser": "^1.0.2",
     "rollup": "^4.67.4",
     "rollup-plugin-bundle-size": "^1.0.3",
-    "terser": "^5.51.2"
+    "terser": "^5.51.3"
   }
 }
