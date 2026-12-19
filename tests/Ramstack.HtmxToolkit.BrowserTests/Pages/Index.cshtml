@@ -1,0 +1,69 @@
+@page "/"
+@using Microsoft.AspNetCore.Antiforgery
+@using Microsoft.Extensions.Options
+@using Ramstack.HtmxToolkit.Configuration
+@addTagHelper *, Ramstack.HtmxToolkit
+@inject IAntiforgery Antiforgery
+@inject IOptions<HtmxToolkitOptions> Options
+@{
+    var version = Options.Value.TargetVersion;
+    var script = version switch
+    {
+        HtmxTargetVersion.V1 => "htmx-1.9.12.min.js",
+        HtmxTargetVersion.V2 => "htmx-2.0.11.min.js",
+        _ => "htmx-4.0.0.min.js"
+    };
+
+    // HTMX 4.x supports these swap styles natively and must not enable the extension.
+    var extension = version == HtmxTargetVersion.V4 ? null : "ramstack-swap";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Toolkit script</title>
+  <htmx-config />
+  <script src="/lib/@script"></script>
+  <script src="/_content/Ramstack.HtmxToolkit/htmx-toolkit.min.js"></script>
+  <script>
+    // Registered after the Toolkit script, so it sees the headers the Toolkit script has added.
+    const inspectRequest = (e, url, headers) => {
+      const token = document.querySelector("meta[name='htmx-config']").dataset.antiforgeryRequestToken;
+      document.getElementById("token-header").textContent = Object.values(headers).includes(token) ? "present" : "absent";
+
+      // The test application cannot serve other origins.
+      url.startsWith("https://other.example/") && e.preventDefault();
+    };
+
+    document.addEventListener("htmx:configRequest", e => inspectRequest(e, e.detail.path, e.detail.headers));
+    document.addEventListener("htmx:config:request", e => inspectRequest(e, e.detail.ctx.request.action, e.detail.ctx.request.headers));
+    // HTMX attaches handlers to swapped elements when it settles them, so a click before that is lost.
+    for (const name of ["htmx:afterSettle", "htmx:after:settle"]) {
+      document.addEventListener(name, () => document.documentElement.setAttribute("data-settled", ""));
+    }
+
+    document.addEventListener("saved", e => {
+      document.getElementById("events").append(`[${e.detail.id ?? e.detail.value}]`);
+    });
+  </script>
+</head>
+<body hx-ext="@extension">
+  <button hx-post="/antiforgery" hx-target="#result">Validate token</button>
+  <button hx-post="/token" hx-target="#result">Echo token</button>
+  <button hx-post="https://other.example/" hx-target="#result">Post to another origin</button>
+  <button hx-get="/request-type" hx-target="#result">Get fragment</button>
+  <button hx-get="/request-type" hx-target="#result" hx-select="#selected">Get selection</button>
+  <button hx-get="/events" hx-target="#result">Trigger events</button>
+  <a href="/" hx-boost="true">Reload</a>
+
+  @foreach (var style in new[] { "textContent", "innerMorph", "outerMorph", "outerSync" })
+  {
+    <button hx-get="/swap/@style" hx-target="#target" hx-swap="@style">@style</button>
+  }
+
+  <div id="token">@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken</div>
+  <div id="token-header"></div>
+  <div id="events"></div>
+  <div id="result"></div>
+  <div id="target" class="old"><i>old</i></div>
+</body>
+</html>
