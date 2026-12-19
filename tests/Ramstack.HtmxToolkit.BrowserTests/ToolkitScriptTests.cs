@@ -53,9 +53,6 @@ public class ToolkitScriptTests(HtmxTargetVersion version)
     {
         await RunAsync(async page =>
         {
-            if (version == HtmxTargetVersion.V4)
-                Assert.Ignore("The script does not refresh the token after boosted navigation on HTMX 4.");
-
             var initialToken = page.Locator("#token").TextContent;
 
             await page.GetByRole("link", "Reload").ClickAsync();

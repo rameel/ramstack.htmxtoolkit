@@ -144,7 +144,7 @@ document._r_htmx ||= ((document, htmx) => {
 
     listen("htmx:after:request", e => {
         let ctx = e.detail.ctx;
-        ctx.boosted && update_antiforgery(ctx.text);
+        ctx.request.headers["HX-Boosted"] && update_antiforgery(ctx.text);
     });
 
     listen("htmx:configRequest", e => {
